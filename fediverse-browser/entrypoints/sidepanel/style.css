@@ -1,0 +1,11 @@
+:root { color-scheme: light dark; font: 14px/1.4 system-ui, sans-serif; }
+body { margin: 0; }
+header { position: sticky; top: 0; padding: 10px 12px; border-bottom: 1px solid #8884; background: Canvas; }
+nav { display: flex; gap: 6px; margin-top: 8px; }
+nav button { border: 1px solid #8886; border-radius: 999px; padding: 2px 10px; background: none; color: inherit; cursor: pointer; }
+nav button[aria-selected='true'] { background: #6366f1; border-color: #6366f1; color: white; }
+article { padding: 10px 12px; border-bottom: 1px solid #8883; }
+article small { opacity: 0.7; }
+#share { padding: 12px; border-bottom: 1px solid #8884; }
+#share textarea { width: 100%; min-height: 80px; box-sizing: border-box; }
+.over { color: #dc2626; }

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fediverse Browser</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <strong>Fediverse Browser</strong>
+      <nav id="tabs" role="tablist">
+        <button data-tab="all" aria-selected="true">All</button>
+        <button data-tab="mastodon">Mastodon</button>
+        <button data-tab="bluesky">Bluesky</button>
+      </nav>
+    </header>
+    <section id="share" hidden></section>
+    <main id="feed"></main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
