@@ -2,7 +2,7 @@
 
 A browser extension for sharing to and reading the open social web without leaving the page you're on.
 
-Status: v1 in progress. Mock data only; nothing is posted or fetched yet.
+Status: v1 in progress. The Share layer posts for real to Mastodon and Bluesky. The timeline is still sample data until the Read layer lands.
 
 ## v1 scope (locked Dec 6, 2026)
 
@@ -23,6 +23,31 @@ Status: v1 in progress. Mock data only; nothing is posted or fetched yet.
 3. Page conversations: posts that link to the page you're on.
 4. Comments layer: needs its own server.
 
+## Share layer
+
+- **Ways in:** right-click a page ("Share this page"), a selection ("Share selection as a quote") or a link ("Share this link"), or open the panel and pick "Share this page" or "New post".
+- **Compose:** tick Mastodon, Bluesky or both, pick which account when you have more than one, and see each network's count (Mastodon counts every link as the server's URL length; Bluesky counts graphemes). Over 300, a Bluesky version opens pre-trimmed, keeping the link at the end, until you edit it yourself.
+- **Posting:** each network posts on its own, so one failing doesn't block the other, and "Try again" reuses the same idempotency key (Mastodon) or record key (Bluesky), so a retry can't double-post.
+- **Bluesky posts** get link and hashtag facets and a link card from the page's title and description.
+- **Accounts:** many per network, one default each, remove signs out and revokes tokens.
+
+### Sign-in and storage
+
+- **Mastodon:** the extension registers itself on your server (`POST /api/v1/apps`), then signs in with OAuth + PKCE through `identity.launchWebAuthFlow`. Scopes: `read write:statuses`.
+- **Bluesky:** atproto OAuth with PAR, PKCE and DPoP. The handle resolves to your DID and PDS, and the PDS names its authorization server. Public-client sessions last up to two weeks; after that the account shows "Sign in again".
+- **Storage:** tokens live in `browser.storage.local`; the DPoP private key is a non-extractable WebCrypto key in IndexedDB. Nothing leaves the browser except calls to your own servers. No secrets are in this repo.
+- **Permissions:** no host permissions. Mastodon and Bluesky APIs allow cross-origin requests. `scripting` + `activeTab` read only the tab you right-clicked, for its title and description.
+
+### Setting up Bluesky sign-in
+
+atproto OAuth identifies an app by the URL of a public JSON file, so Bluesky sign-in needs that file hosted somewhere before it works.
+
+1. Copy `oauth/client-metadata.example.json`, set `client_id` to the URL you'll host it at, and fill in `redirect_uris` with the extension's redirect URLs. The panel shows the current one under Accounts, "Sign-in details" (Chrome: `https://<extension-id>.chromiumapp.org/`, Firefox: `https://<hash>.extensions.allizom.org/`).
+2. Host it at exactly that `client_id` URL over HTTPS.
+3. Build with `WXT_BLUESKY_CLIENT_ID=<that URL> pnpm build`. Without it, the Bluesky button explains that sign-in isn't set up in this build.
+
+Chrome's unpacked extension ID changes per machine unless the manifest has a `key`; the store build gets a fixed one.
+
 ## Develop
 
 ```bash
@@ -37,12 +62,16 @@ Built with [WXT](https://wxt.dev). Code layout:
 
 - `entrypoints/background.ts`: context menu share and opening the panel
 - `entrypoints/sidepanel/`: the feed and share composer
-- `lib/`: types, the cross-post rule, mock data
+- `lib/mastodon.ts`, `lib/bluesky/`: sign-in, token refresh and posting
+- `lib/oauth/`: PKCE and DPoP helpers
+- `lib/store.ts`, `lib/share.ts`: accounts and sessions, posting to several accounts at once
+- `lib/text.ts`, `lib/compose.ts`: counting, links, tags, the 300 trim
+- `test/`: unit tests (`pnpm test`, Node 22.6 or later)
 
 ## Contributing
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) at the repository root. Before a pull request, run `pnpm typecheck`,
-`pnpm build` and `pnpm build:firefox` in this folder.
+`pnpm test`, `pnpm build` and `pnpm build:firefox` in this folder.
 
 ## Licence
 

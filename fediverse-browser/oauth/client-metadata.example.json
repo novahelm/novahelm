@@ -1,0 +1,15 @@
+{
+  "client_id": "https://YOUR-DOMAIN/fediverse-browser/client-metadata.json",
+  "client_name": "Fediverse Browser",
+  "client_uri": "https://github.com/novahelm/novahelm/tree/main/fediverse-browser",
+  "application_type": "web",
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "scope": "atproto transition:generic",
+  "redirect_uris": [
+    "https://CHROME-EXTENSION-ID.chromiumapp.org/",
+    "https://FIREFOX-REDIRECT-HASH.extensions.allizom.org/"
+  ],
+  "token_endpoint_auth_method": "none",
+  "dpop_bound_access_tokens": true
+}
