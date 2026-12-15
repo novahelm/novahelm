@@ -1,4 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'wxt';
+
+/** The manifest `key` is the public key's base64 body. There is no private key in this repo. */
+function chromeKey(): string {
+  const pem = readFileSync(new URL('./keys/chrome-dev.pub.pem', import.meta.url), 'utf8');
+  return pem.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, '');
+}
 
 // One codebase, two targets: `pnpm build` (Chrome) and `pnpm build:firefox`, both Manifest V3.
 // WXT maps the `sidepanel` entrypoint to Chrome's side_panel and Firefox's sidebar_action.
@@ -18,10 +25,10 @@ export default defineConfig({
     action: { default_title: 'Fediverse Browser' },
     // No host permissions: Mastodon and Bluesky APIs allow cross-origin requests.
     // Fixed IDs, so the sign-in redirect URLs in oauth/client-metadata.json stay the same:
-    // Firefox from the gecko id, Chrome from this public key (ID pmiljjifogjcngdbdbojjifbkdkgiedo).
-    // It's only a public key. A Chrome Web Store listing gets its own ID, to add to that file then.
+    // Firefox from the gecko id, Chrome from the public key in keys/ (ID pmiljjifogjcngdbdbojjifbkdkgiedo).
+    // A Chrome Web Store listing gets its own ID, to add to that file then.
     ...(browser === 'firefox'
       ? { browser_specific_settings: { gecko: { id: 'fediverse-browser@novahelm.dev' } } }
-      : { key: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwsuRGK9LRLNhfZYQhDFZxsu/pxzXt0eoG0catdAihoe7y9lUS7bZfFYuA/zqlJNgRW8dCEn1B8gOLgEDBY1LiCTVyOy4BzKsiy4zTWycIFj+V6SNisglnkpE3zgZ8i0A22l4Kfy+8r/1OjObxfwmdswrv0kPwYgtPPvoBhn24U8K7PYFn4yKIuD88LmrFJvlN+P5wkKUUnL6MDlHEM4yStu+VvZzsU/245wAPgqU6boBlEBGmTc/xJiswZ1/0D5Lek7P76WF8grzNVB1/toFRXoFYvygNg/DLsdyuPJIQZSb3K9U9T9QR7hertKq8Snsj1hIjf5jbfFBIL3FjufN6wIDAQAB' }),
+      : { key: chromeKey() }),
   }),
 });

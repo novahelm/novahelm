@@ -45,7 +45,7 @@ atproto OAuth identifies an app by the URL of a public JSON file. Ours is [`oaut
 `https://novahelm.dev/fediverse-browser/client-metadata.json`
 
 - Serve it over HTTPS with `Content-Type: application/json`, no redirect and no sign-in in front of it. Bluesky's servers fetch it each time someone signs in.
-- Its `redirect_uris` are the extension's fixed redirect URLs. Chrome's ID comes from the public `key` in `wxt.config.ts` (`pmiljjifogjcngdbdbojjifbkdkgiedo`); Firefox's comes from the gecko id. The panel shows the URL in use under Accounts, "Sign-in details": if it isn't in the file, Bluesky refuses the sign-in.
+- Its `redirect_uris` are the extension's fixed redirect URLs. Chrome's ID comes from the public key in `keys/chrome-dev.pub.pem` (`pmiljjifogjcngdbdbojjifbkdkgiedo`); Firefox's comes from the gecko id. The panel shows the URL in use under Accounts, "Sign-in details": if it isn't in the file, Bluesky refuses the sign-in.
 - A Chrome Web Store or Firefox Add-ons listing may get a different ID. Add its redirect URL to the file and publish it again before release.
 - A fork can host its own copy and build with `WXT_BLUESKY_CLIENT_ID=<its URL>`.
 
