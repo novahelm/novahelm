@@ -1,6 +1,5 @@
 import { mockFeed } from '@/lib/mock';
 import { charsLeft, lengthFor, limitFor, shareText } from '@/lib/compose';
-import { BLUESKY_CLIENT_ID } from '@/lib/config';
 import { retryKeys, share, signIn, signOut } from '@/lib/share';
 import { getAccounts, getDefaults, redirectUrl, setDefault } from '@/lib/store';
 import { graphemeLength, trimToFit } from '@/lib/text';
@@ -97,7 +96,6 @@ function addView() {
     h('p', { class: 'muted' }, 'Share pages without leaving what you are reading. Add as many accounts as you like, on either network.'),
     h('button', { type: 'button', class: 'big', onclick: () => go('add-mastodon') }, dot('mastodon'), h('span', {}, 'Add a Mastodon account')),
     h('button', { type: 'button', class: 'big', onclick: () => go('add-bluesky') }, dot('bluesky'), h('span', {}, 'Add a Bluesky account')),
-    !BLUESKY_CLIENT_ID && h('p', { class: 'note' }, 'Bluesky sign-in isn’t set up in this build yet.'),
   );
 }
 

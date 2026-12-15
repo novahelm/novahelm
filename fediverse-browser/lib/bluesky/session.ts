@@ -71,9 +71,6 @@ function checkToken(t: TokenResponse, did: string): void {
 }
 
 export async function signInBluesky(input: string): Promise<Account> {
-  if (!BLUESKY_CLIENT_ID) {
-    throw new Error('Bluesky sign-in isn’t set up in this build yet. It needs its public client file (see the README).');
-  }
   const id = await resolveIdentity(input);
   const as = await authServerFor(id.pds);
   const key = await createDpopKey();

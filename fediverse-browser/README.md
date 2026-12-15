@@ -38,15 +38,16 @@ Status: v1 in progress. The Share layer posts for real to Mastodon and Bluesky. 
 - **Storage:** tokens live in `browser.storage.local`; the DPoP private key is a non-extractable WebCrypto key in IndexedDB. Nothing leaves the browser except calls to your own servers. No secrets are in this repo.
 - **Permissions:** no host permissions. Mastodon and Bluesky APIs allow cross-origin requests. `scripting` + `activeTab` read only the tab you right-clicked, for its title and description.
 
-### Setting up Bluesky sign-in
+### Bluesky sign-in file
 
-atproto OAuth identifies an app by the URL of a public JSON file, so Bluesky sign-in needs that file hosted somewhere before it works.
+atproto OAuth identifies an app by the URL of a public JSON file. Ours is [`oauth/client-metadata.json`](oauth/client-metadata.json), and it must be served at exactly its `client_id`:
 
-1. Copy `oauth/client-metadata.example.json`, set `client_id` to the URL you'll host it at, and fill in `redirect_uris` with the extension's redirect URLs. The panel shows the current one under Accounts, "Sign-in details" (Chrome: `https://<extension-id>.chromiumapp.org/`, Firefox: `https://<hash>.extensions.allizom.org/`).
-2. Host it at exactly that `client_id` URL over HTTPS.
-3. Build with `WXT_BLUESKY_CLIENT_ID=<that URL> pnpm build`. Without it, the Bluesky button explains that sign-in isn't set up in this build.
+`https://novahelm.dev/fediverse-browser/client-metadata.json`
 
-Chrome's unpacked extension ID changes per machine unless the manifest has a `key`; the store build gets a fixed one.
+- Serve it over HTTPS with `Content-Type: application/json`, no redirect and no sign-in in front of it. Bluesky's servers fetch it each time someone signs in.
+- Its `redirect_uris` are the extension's fixed redirect URLs. Chrome's ID comes from the public `key` in `wxt.config.ts` (`pmiljjifogjcngdbdbojjifbkdkgiedo`); Firefox's comes from the gecko id. The panel shows the URL in use under Accounts, "Sign-in details": if it isn't in the file, Bluesky refuses the sign-in.
+- A Chrome Web Store or Firefox Add-ons listing may get a different ID. Add its redirect URL to the file and publish it again before release.
+- A fork can host its own copy and build with `WXT_BLUESKY_CLIENT_ID=<its URL>`.
 
 ## Develop
 
