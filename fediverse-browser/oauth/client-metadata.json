@@ -1,0 +1,15 @@
+{
+  "client_id": "https://novahelm.dev/fediverse-browser/client-metadata.json",
+  "client_name": "Fediverse Browser",
+  "client_uri": "https://novahelm.dev",
+  "application_type": "web",
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "scope": "atproto transition:generic",
+  "redirect_uris": [
+    "https://pmiljjifogjcngdbdbojjifbkdkgiedo.chromiumapp.org/",
+    "https://11a8ae723bdc8e1fdf01e0b5a2fb0de493bdb95f.extensions.allizom.org/"
+  ],
+  "token_endpoint_auth_method": "none",
+  "dpop_bound_access_tokens": true
+}
