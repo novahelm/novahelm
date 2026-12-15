@@ -1,0 +1,33 @@
+name: fediverse-browser
+
+# Fediverse Browser's type check and its Chrome and Firefox builds. Never publishes to a browser store.
+
+on:
+  push:
+    branches: [main]
+    paths: ["fediverse-browser/**", ".github/workflows/fediverse-browser.yml"]
+  pull_request:
+    paths: ["fediverse-browser/**", ".github/workflows/fediverse-browser.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fediverse-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: fediverse-browser
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm build:firefox

@@ -59,6 +59,7 @@ branch. A check on each pull request looks for the line.
    - `novalink/`: `cargo fmt --all --check` and `cargo test --workspace --locked --features novalink-agent/fake` in
      `novalink/`, and `swift test --package-path novalink/apple` on a Mac.
    - `novaui/`: `swift test --package-path novaui`.
+   - `fediverse-browser/`: `pnpm typecheck`, `pnpm build` and `pnpm build:firefox` in `fediverse-browser/`.
 4. Never commit secrets, tokens, real serial numbers or your own machine's paths. Test fixtures use made-up values.
 5. Open the pull request and describe what changed and how you tested it, including the hardware you tried it on.
 
