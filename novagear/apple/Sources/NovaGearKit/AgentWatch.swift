@@ -88,7 +88,7 @@ public enum AgentProcess {
     }
 
     public static func running(helper: URL?) -> [pid_t] {
-        let helper = helper?.resolvingSymlinksInPath().path
+        let helper = helper.flatMap { realPath($0.path) }
         // Room for processes that start between the two calls.
         var pids = [pid_t](repeating: 0, count: max(0, Int(proc_listallpids(nil, 0))) + 64)
         let n = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
@@ -96,6 +96,13 @@ public enum AgentProcess {
         return pids.prefix(Int(n)).filter { pid in
             pid > 0 && path(of: pid).map { isOurs(path: $0, helper: helper) } == true
         }
+    }
+
+    /// The path as the kernel spells it. Foundation's own way drops the /private in front of /var and /tmp.
+    private static func realPath(_ path: String) -> String? {
+        guard let p = realpath(path, nil) else { return nil }
+        defer { free(p) }
+        return String(cString: p)
     }
 
     static func path(of pid: pid_t) -> String? {
