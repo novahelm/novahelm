@@ -11,6 +11,8 @@ This product bundles third-party files under their own licences:
   Project Authors, SIL Open Font License 1.1 (crates/drivers/assets/fonts/OFL.txt).
 - Lucide icons (crates/drivers/assets/icons/lucide/), Copyright Lucide Icons and Contributors, ISC License
   (crates/drivers/assets/icons/lucide/LICENSE).
+- Sparkle (Sparkle.framework, in the built Mac app), Copyright Andy Matuschak and the Sparkle Project contributors, MIT License
+  (https://github.com/sparkle-project/Sparkle/blob/2.x/LICENSE).
 
 The NovaHelm, NovaGear, NovaGuard, NovaLink and NovaCompute names and logos are trademarks of their owner.
 The Apache License does not grant permission to use them (section 6); see TRADEMARKS.md at the repository root.

@@ -50,3 +50,19 @@ jobs:
       - env:
           PACKAGE: ${{ matrix.package }}
         run: swift --version && swift test --package-path "$PACKAGE"
+
+  # The whole app the way a release builds it, with a made-up feed and key and an ad hoc signature. It is thrown away.
+  app:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Build the app
+        env:
+          NOVAGEAR_CHANNEL: stable
+          NOVAGEAR_FEED_URL: https://example.invalid/appcast.xml
+          NOVAGEAR_ED_PUBLIC_KEY: 11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=
+        run: novagear/scripts/build-mac-app.sh
+      - name: Start it, freeze its agent, and see it restarted
+        run: novagear/scripts/check-mac-app.sh novagear/target/mac/NovaGear.app

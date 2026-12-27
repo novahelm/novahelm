@@ -7,6 +7,7 @@ import SwiftUI
 
 struct PopoverView: View {
     let store: Store
+    let updater: AppUpdater
 
     var body: some View {
         VStack(alignment: .leading, spacing: NovaPopover.spacing) {
@@ -21,6 +22,11 @@ struct PopoverView: View {
             }
             if store.snapshot != nil, let p = store.problem {
                 Text(p).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+            if let version = updater.available {
+                VStack(spacing: 2) {
+                    action("arrow.down.app", "Update to NovaGear \(version)", .green) { updater.check() }
+                }.padding(4).groupCard()
             }
             footer
         }
@@ -98,6 +104,9 @@ struct PopoverView: View {
                 Text("Updated \(t.formatted(date: .omitted, time: .shortened))").font(.caption).foregroundStyle(.tertiary)
             }
         } settings: {
+            if updater.isEnabled {
+                NovaIconButton(systemName: "arrow.triangle.2.circlepath", help: "Check for updates") { updater.check() }
+            }
             NovaIconButton(systemName: "doc.text", help: "Open logs") { store.open(section: "logs") }
             Toggle(isOn: Binding(get: { store.loginItemEnabled }, set: { store.setStartAtLogin($0) })) {
                 Text("Open at login").font(.caption)

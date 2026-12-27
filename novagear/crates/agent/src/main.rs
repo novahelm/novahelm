@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use clap::Parser;
-use novagear_agent::{Agent, api};
+use novagear_agent::{Agent, api, health};
 use novagear_core::API_PORT;
 use novagear_core::config::{config_dir, token_path};
 use std::net::SocketAddr;
@@ -100,6 +100,11 @@ fn run(args: Args) -> Result<()> {
         }
     }
     tracing::info!("NovaGear agent {} starting", env!("CARGO_PKG_VERSION"));
+    #[cfg(unix)]
+    match health::raise_file_limit() {
+        Ok(n) => tracing::info!("up to {n} open files allowed"),
+        Err(e) => tracing::warn!("could not raise the open-file limit: {e}"),
+    }
     let cfg_path = match args.config {
         Some(p) => p,
         None => config_dir()?.join("config.json"),
@@ -117,6 +122,7 @@ fn run(args: Args) -> Result<()> {
         })?;
         let agent = Agent::new(cfg_path, token)?;
         agent.start();
+        health::watch(tokio::runtime::Handle::current());
         let flush = agent.clone();
         tracing::info!("NovaGear agent on http://{addr}");
         // Graceful shutdown waits for every connection to close, but event streams (the
@@ -135,7 +141,10 @@ fn run(args: Args) -> Result<()> {
                 (Ok(l), Ok(p)) => {
                     tracing::info!("NovaGear agent on {}", p.display());
                     (
-                        Some(axum::serve(l, api::socket_router(agent.clone()))),
+                        Some(axum::serve(
+                            health::Logged::new(l),
+                            api::socket_router(agent.clone()),
+                        )),
                         Some(p),
                     )
                 }
@@ -146,10 +155,11 @@ fn run(args: Args) -> Result<()> {
                 _ => (None, None),
             }
         };
-        let server = axum::serve(listener, api::router(agent)).with_graceful_shutdown(async move {
-            shutdown().await;
-            let _ = stopping.send(());
-        });
+        let server = axum::serve(health::Logged::new(listener), api::router(agent))
+            .with_graceful_shutdown(async move {
+                shutdown().await;
+                let _ = stopping.send(());
+            });
         #[cfg(unix)]
         let socket_serving = async {
             if let Some(s) = socket_server {

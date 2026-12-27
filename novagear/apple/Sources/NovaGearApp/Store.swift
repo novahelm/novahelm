@@ -3,6 +3,7 @@ import ApplicationServices
 import NovaGearKit
 import NovaUI
 import Observation
+import os
 
 /// The popover's state. Follows the agent's event stream on a background thread and refetches
 /// a snapshot when something changes, so nothing polls while the desk is quiet.
@@ -17,11 +18,19 @@ final class Store {
     var onChange: (() -> Void)?
 
     @ObservationIgnored private var agent: Process?
+    /// The app is quitting or being replaced: no agent may start any more.
+    @ObservationIgnored private var stopping = false
+    @ObservationIgnored private var checkedVersion = false
+    @ObservationIgnored private let lookNow = DispatchSemaphore(value: 0)
+    nonisolated private static let log = Logger(subsystem: "com.novahelm.novagear", category: "agent")
+    /// What the last frozen agent held open, beside the agent's own logs.
+    nonisolated private static let frozenAgentFile = FileManager.default.homeDirectoryForCurrentUser
+        .appending(path: "Library/Logs/NovaGear/frozen-agent.txt")
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var sliderTask: Task<Void, Never>?
 
     func start() {
-        ensureAgent()
+        watchAgent()
         let thread = Thread { [weak self] in
             while true {
                 do {
@@ -59,6 +68,7 @@ final class Store {
                 snapshot = s
                 problem = nil
                 lastUpdated = Date()
+                replaceOutdatedAgent(s.status.version)
             case .failure(let e):
                 problem = MenuText.describe(e)
             }
@@ -156,7 +166,7 @@ final class Store {
     }
 
     func quit() {
-        agent?.terminate()
+        stopAgent()
         NSApp.terminate(nil)
     }
 
@@ -173,17 +183,56 @@ final class Store {
 
     // MARK: Agent
 
-    /// Starts the bundled agent (Contents/Helpers, or beside the app binary in a dev build)
-    /// when nothing answers on the port. An agent started elsewhere is left alone.
-    func ensureAgent() {
-        if let agent, agent.isRunning { return }
-        if agentAnswers() { return }
+    /// The bundled agent (Contents/Helpers, or beside the app binary in a dev build).
+    nonisolated static let helper: URL? = {
         let exe = Bundle.main.executableURL?.deletingLastPathComponent()
         let candidates = [
             Bundle.main.bundleURL.appending(path: "Contents/Helpers/novagear-agent"),
             exe?.appending(path: "novagear-agent"),
         ].compactMap { $0 }
-        guard let path = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0.path) }) else {
+        return candidates.first { FileManager.default.isExecutableFile(atPath: $0.path) }
+    }()
+
+    /// Looks at the agent now instead of at the next turn: starts it if nothing is on the port, and restarts it once it
+    /// has been silent for a while. An agent started elsewhere is left alone.
+    func ensureAgent() { lookNow.signal() }
+
+    /// The one place that starts and restarts the agent, on its own thread because every look can block.
+    private func watchAgent() {
+        let lookNow = lookNow
+        let thread = Thread { [weak self] in
+            var watch = AgentWatch()
+            while true {
+                let health = AgentClient.health()
+                let running = !AgentProcess.running(helper: Self.helper).isEmpty
+                switch watch.note(health, processRunning: running, now: ProcessInfo.processInfo.systemUptime) {
+                case .none: break
+                case .start: Task { @MainActor in self?.startAgent() }
+                case .restart:
+                    if running {
+                        Self.log.error("the agent stopped answering; restarting it")
+                        AgentProcess.recordOpenFiles(helper: Self.helper, to: Self.frozenAgentFile)
+                        AgentProcess.stop(helper: Self.helper)
+                        Task { @MainActor in self?.startAgent() }
+                    } else {
+                        Task { @MainActor in
+                            self?.problem = "An agent that NovaGear didn't start has stopped answering. Quit it to let NovaGear start its own."
+                        }
+                    }
+                }
+                _ = lookNow.wait(timeout: .now() + watch.interval)
+                // Several asks while one look was blocked are one more look.
+                while lookNow.wait(timeout: .now()) == .success {}
+            }
+        }
+        thread.name = "novagear-watch"
+        thread.start()
+    }
+
+    private func startAgent() {
+        if stopping { return }
+        if let agent, agent.isRunning { return }
+        guard let path = Self.helper else {
             problem = "The NovaGear agent isn't running, and this copy of the app doesn't include it."
             return
         }
@@ -197,16 +246,30 @@ final class Store {
         }
     }
 
-    private func agentAnswers() -> Bool {
-        let fd = socket(AF_INET, SOCK_STREAM, 0)
-        guard fd >= 0 else { return false }
-        defer { close(fd) }
-        var addr = sockaddr_in()
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_port = apiPort.bigEndian
-        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
-        return withUnsafePointer(to: &addr) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0 }
+    /// Stops the agent this app started, and doesn't start another. For when the app itself is about to quit.
+    func stopAgent() {
+        stopping = true
+        agent?.terminate()
+    }
+
+    /// Before an update replaces the app: also stops an agent left behind by an earlier copy, so the new app starts its
+    /// own version.
+    func stopEveryAgent() {
+        stopping = true
+        AgentProcess.stop(helper: Self.helper)
+    }
+
+    /// An agent from an older copy of the app can outlive an update. It is replaced once; one built by hand isn't ours.
+    private func replaceOutdatedAgent(_ version: String) {
+        guard !checkedVersion, !version.isEmpty else { return }
+        checkedVersion = true
+        let mine = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+        guard let mine, mine != version else { return }
+        Task.detached { [weak self] in
+            guard !AgentProcess.running(helper: Self.helper).isEmpty else { return }
+            Self.log.notice("replacing agent \(version, privacy: .public) with \(mine, privacy: .public)")
+            AgentProcess.stop(helper: Self.helper)
+            await self?.ensureAgent()
         }
     }
 }

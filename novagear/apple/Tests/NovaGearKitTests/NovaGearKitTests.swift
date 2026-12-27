@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Testing
 @testable import NovaGearKit
@@ -119,4 +120,89 @@ import Testing
     #expect(MenuText.approvalsLabel(0) == "No approvals waiting")
     #expect(MenuText.approvalsLabel(1) == "1 approval waiting")
     #expect(MenuText.approvalsLabel(3) == "3 approvals waiting")
+}
+
+@Test func anAbsentAgentIsStartedAndAnAnsweringOneLeftAlone() {
+    var w = AgentWatch()
+    #expect(w.note(.answering, processRunning: true, now: 0) == .none)
+    #expect(w.note(.stranger, processRunning: false, now: 30) == .none)
+    #expect(w.note(.notRunning, processRunning: false, now: 60) == .start)
+}
+
+@Test func aSilentAgentIsRestartedOnlyAfterItHadTime() {
+    var w = AgentWatch()
+    #expect(w.interval == 30)
+    #expect(w.note(.silent, processRunning: true, now: 100) == .none)
+    #expect(w.interval == 5)
+    // Many looks in a short time are not enough, and neither is a long time with few looks.
+    for t in 101...110 { #expect(w.note(.silent, processRunning: true, now: TimeInterval(t)) == .none) }
+    #expect(w.note(.silent, processRunning: true, now: 121) == .restart)
+    // The new agent starts with a clean slate.
+    #expect(w.note(.silent, processRunning: true, now: 122) == .none)
+
+    var slow = AgentWatch()
+    #expect(slow.note(.silent, processRunning: true, now: 0) == .none)
+    #expect(slow.note(.silent, processRunning: true, now: 60) == .none)
+    #expect(slow.note(.silent, processRunning: true, now: 65) == .restart)
+}
+
+@Test func oneAnswerClearsTheSilence() {
+    var w = AgentWatch()
+    _ = w.note(.silent, processRunning: true, now: 0)
+    _ = w.note(.silent, processRunning: true, now: 10)
+    #expect(w.note(.answering, processRunning: true, now: 20) == .none)
+    #expect(w.note(.silent, processRunning: true, now: 30) == .none)
+    #expect(w.interval == 5)
+}
+
+@Test func anAgentThatRunsButNeverListensCountsAsSilent() {
+    var w = AgentWatch()
+    #expect(w.note(.notRunning, processRunning: true, now: 0) == .none)
+    #expect(w.note(.notRunning, processRunning: true, now: 10) == .none)
+    #expect(w.note(.notRunning, processRunning: true, now: 20) == .restart)
+}
+
+@Test func onlyTheAppsOwnAgentIsOurs() {
+    let helper = "/Applications/NovaGear.app/Contents/Helpers/novagear-agent"
+    #expect(AgentProcess.isOurs(path: helper, helper: helper))
+    #expect(AgentProcess.isOurs(path: "/Users/me/Downloads/NovaGear.app/Contents/Helpers/novagear-agent", helper: helper))
+    #expect(!AgentProcess.isOurs(path: "/Users/me/novahelm/novagear/target/release/novagear-agent", helper: helper))
+    #expect(!AgentProcess.isOurs(path: "/Applications/NovaGear.app/Contents/Helpers/novagear", helper: helper))
+    #expect(!AgentProcess.isOurs(path: "/usr/bin/true", helper: nil))
+}
+
+@Test func findsAndStopsARunningProgramByItsPath() throws {
+    // A copy, so its path is this test's alone.
+    let dir = FileManager.default.temporaryDirectory.appending(path: "novagear-\(newNonce())")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let tool = dir.appending(path: "novagear-agent")
+    try FileManager.default.copyItem(at: URL(filePath: "/bin/sleep"), to: tool)
+    #expect(AgentProcess.running(helper: tool).isEmpty)
+    let p = Process()
+    p.executableURL = tool
+    p.arguments = ["60"]
+    try p.run()
+    #expect(AgentProcess.running(helper: tool) == [p.processIdentifier])
+    AgentProcess.stop(helper: tool, grace: 5)
+    p.waitUntilExit()
+    #expect(AgentProcess.running(helper: tool).isEmpty)
+}
+
+@Test func aListenerThatSaysNothingIsNotAnswering() throws {
+    // Listens on a free port and never accepts, as an agent out of open files does.
+    let fd = socket(AF_INET, SOCK_STREAM, 0)
+    defer { close(fd) }
+    var addr = sockaddr_in()
+    addr.sin_family = sa_family_t(AF_INET)
+    addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+    var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+    let ready = withUnsafeMutablePointer(to: &addr) {
+        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            bind(fd, $0, size) == 0 && listen(fd, 8) == 0 && getsockname(fd, $0, &size) == 0
+        }
+    }
+    #expect(ready)
+    let port = UInt16(bigEndian: addr.sin_port)
+    #expect(throws: AgentError.notAnswering) { try verifiedConnection(token: "t", timeout: 1, port: port) }
 }
