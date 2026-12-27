@@ -62,8 +62,12 @@ checkout of the repository. An ad hoc signature changes on every build, so macOS
 again after each one. To keep the permission, sign with your own identity:
 `NOVAGEAR_IDENTITY="Developer ID Application: Your Name (TEAMID)" novagear/scripts/build-mac-app.sh`.
 
+Only a release build looks for updates; a build from source never does. A release sets `NOVAGEAR_CHANNEL=stable` and the
+other variables listed at the top of the script.
+
 Either front end starts `novagear-agent` if none is running and stops it on Quit; an agent you started yourself is left
-running. Both have "Open NovaGear panel", start at login, and live state from the agent's event stream.
+running. The Mac app also restarts its agent when it stops answering for about 20 seconds, and first saves what the agent had open to
+`~/Library/Logs/NovaGear/frozen-agent.txt`. The agent logs its number of open files every hour. Both have "Open NovaGear panel", start at login, and live state from the agent's event stream.
 
 CLI examples: `novagear light toggle`, `novagear light set --brightness 40 --kelvin 4800`, `novagear prompter play`,
 `novagear dpi 1600`, `novagear usb-mode 10`, `novagear action '{"do":"light_kelvin_step","step":-200}'`.

@@ -215,6 +215,7 @@ public enum MenuText {
     public static func describe(_ e: Error) -> String {
         switch e as? AgentError {
         case .notRunning?: "The NovaGear agent isn't running."
+        case .notAnswering?: "The NovaGear agent has stopped answering. NovaGear restarts it if it stays that way."
         case .tokenMissing?: "The agent hasn't started yet on this Mac."
         case .impostor?: "Something else is using NovaGear's port 47820, so NovaGear won't talk to it."
         case .http(_, let m)?: m

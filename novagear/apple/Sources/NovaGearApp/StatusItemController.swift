@@ -8,9 +8,9 @@ final class StatusItemController {
     private let store: Store
     private let menu: MenuBarPopover
 
-    init(store: Store) {
+    init(store: Store, updater: AppUpdater) {
         self.store = store
-        menu = MenuBarPopover(autosaveName: "NovaGearItem", followsContentSize: true, content: PopoverView(store: store))
+        menu = MenuBarPopover(autosaveName: "NovaGearItem", followsContentSize: true, content: PopoverView(store: store, updater: updater))
         menu.onShow = { store.refresh() }
         store.onChange = { [weak self] in self?.updateIcon() }
         updateIcon()

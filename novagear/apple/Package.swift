@@ -13,10 +13,17 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../../novaui"),
+        // Updates for the downloaded app.
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.0"),
     ],
     targets: [
         .target(name: "NovaGearKit"),
-        .executableTarget(name: "NovaGearApp", dependencies: ["NovaGearKit", .product(name: "NovaUI", package: "novaui")]),
+        .executableTarget(
+            name: "NovaGearApp",
+            dependencies: ["NovaGearKit", .product(name: "NovaUI", package: "novaui"), .product(name: "Sparkle", package: "Sparkle")],
+            // The bundle keeps Sparkle.framework in Contents/Frameworks.
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
+        ),
         .testTarget(name: "NovaGearKitTests", dependencies: ["NovaGearKit"]),
     ]
 )

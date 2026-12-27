@@ -7,6 +7,8 @@ import Foundation
 /// (`crates/core/src/client.rs`). URLSession pools connections, so it can't promise that.
 public enum AgentError: Error, Equatable, Sendable {
     case notRunning
+    /// Something accepted the connection, or should have, and then said nothing in time.
+    case notAnswering
     case tokenMissing
     /// Something else answered on the port and couldn't prove it knows the token.
     case impostor
@@ -52,17 +54,20 @@ final class Connection {
     private let fd: Int32
     private var buffer = [UInt8]()
 
-    init(timeout: TimeInterval) throws {
+    init(timeout: TimeInterval, port: UInt16 = apiPort) throws {
         fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { throw AgentError.notRunning }
         var tv = timeval(tv_sec: Int(timeout), tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+        // SO_SNDTIMEO doesn't cover connecting, which waits over a minute when the listener's queue is full.
+        var connectTimeout = Int32(timeout)
+        setsockopt(fd, IPPROTO_TCP, TCP_CONNECTIONTIMEOUT, &connectTimeout, socklen_t(MemoryLayout<Int32>.size))
         var one: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
         var addr = sockaddr_in()
         addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_port = apiPort.bigEndian
+        addr.sin_port = port.bigEndian
         addr.sin_addr.s_addr = inet_addr("127.0.0.1")
         let ok = withUnsafePointer(to: &addr) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
@@ -70,8 +75,9 @@ final class Connection {
             }
         }
         guard ok == 0 else {
+            let reason = errno
             close(fd)
-            throw AgentError.notRunning
+            throw reason == ETIMEDOUT ? AgentError.notAnswering : AgentError.notRunning
         }
     }
 
@@ -95,6 +101,7 @@ final class Connection {
     private func fill() throws -> Bool {
         var chunk = [UInt8](repeating: 0, count: 4096)
         let n = chunk.withUnsafeMutableBytes { read(fd, $0.baseAddress, $0.count) }
+        if n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) { throw AgentError.notAnswering }
         if n <= 0 { return false }
         buffer.append(contentsOf: chunk[0..<n])
         return true
@@ -152,8 +159,8 @@ func readHead(_ c: Connection) throws -> (Int, Int?) {
 }
 
 /// Connects and proves, on that connection, that the listener knows the token.
-func verifiedConnection(token: String, timeout: TimeInterval = 5) throws -> Connection {
-    let c = try Connection(timeout: timeout)
+func verifiedConnection(token: String, timeout: TimeInterval = 5, port: UInt16 = apiPort) throws -> Connection {
+    let c = try Connection(timeout: timeout, port: port)
     let nonce = newNonce()
     try c.write("GET /api/hello?nonce=\(nonce) HTTP/1.1\r\nHost: 127.0.0.1:\(apiPort)\r\nConnection: keep-alive\r\n\r\n")
     let (_, length) = try readHead(c)

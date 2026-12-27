@@ -8,6 +8,7 @@ pub mod clients;
 pub mod deck;
 pub mod elgato_fw;
 pub mod feeds;
+pub mod health;
 pub mod import;
 pub mod logfile;
 pub mod macos_events;
